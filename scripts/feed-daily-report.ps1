@@ -28,6 +28,10 @@ param(
     [switch]$Publish,
     [switch]$FromDispatch,
     [switch]$Verify,
+    # Append [skip ci] to the publish commit - used when publishing from INSIDE the
+    # Daily Report Pipeline: deploy.yml shares the "pages" concurrency group with the
+    # pipeline, so a push-triggered deploy would cancel the in-flight pipeline run.
+    [switch]$SkipCi,
     # Report date (YYYY-MM-DD). Defaults to today when empty - important for pipeline runs,
     # where an unset workflow_dispatch input arrives as an empty string.
     [string]$Date,
@@ -84,7 +88,8 @@ function Publish-Report {
     Invoke-Git @('add', 'src/data/daily-reports')
     $dirty = & git -C $RepoRoot status --porcelain 'src/data/daily-reports'
     if ($dirty) {
-        Invoke-Git @('commit', '-m', "chore(daily-report): publish $Date briefing")
+        $suffix = if ($SkipCi) { ' [skip ci]' } else { '' }
+        Invoke-Git @('commit', '-m', "chore(daily-report): publish $Date briefing$suffix")
         Invoke-Git @('push', 'origin', 'main')
         Write-Output "PUBLISHED: $targetFile committed and pushed (deploy.yml deploys the site)."
     }
